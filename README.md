@@ -63,3 +63,11 @@ berdasarkan kode buku, judul buku, dan nama penulis.
 
 Fitur ini bertujuan mempermudah pengguna dalam menemukan
 informasi buku yang tersedia di perpustakaan.
+
+## Informasi Perpustakaan
+
+SIPUS merupakan Sistem Informasi Perpustakaan Kampus
+yang digunakan untuk membantu pengelolaan data buku.
+
+Sistem menyediakan layanan pengelolaan katalog,
+informasi koleksi buku, serta laporan perpustakaan.
