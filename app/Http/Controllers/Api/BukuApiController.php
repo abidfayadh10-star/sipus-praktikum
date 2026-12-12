@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Buku;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -39,16 +40,16 @@ class BukuApiController extends Controller
     {
         try {
             $validated = $request->validate([
-                'kode_buku' => 'required|string|unique:bukus,kode_buku',
+                'kode_buku' => [
+                    'required',
+                    'string',
+                    'max:50',
+                    Rule::unique('bukus', 'kode_buku')
+                ],
                 'judul_buku' => 'required|string|max:255',
                 'penulis' => 'required|string|max:255',
                 'stok' => 'required|integer|min:0',
             ]);
-
-            // Pemeriksaan data tidak normal
-            if ($validated['stok'] < 0) {
-                throw new \Exception('Stok buku tidak boleh negatif.');
-            }
 
             $buku = Buku::create($validated);
 
@@ -116,7 +117,12 @@ class BukuApiController extends Controller
             }
 
             $validated = $request->validate([
-                'kode_buku' => 'required|string|unique:bukus,kode_buku,' . $id,
+                'kode_buku' => [
+                    'required',
+                    'string',
+                    'max:50',
+                    Rule::unique('bukus', 'kode_buku')->ignore($buku->id)
+                ],
                 'judul_buku' => 'required|string|max:255',
                 'penulis' => 'required|string|max:255',
                 'stok' => 'required|integer|min:0',

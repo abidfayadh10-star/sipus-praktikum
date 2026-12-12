@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Katalog Buku - E-Perpustakaan</title>
 
     <style>
@@ -127,6 +128,7 @@
             margin-top: 15px;
             font-size: 13px;
             line-height: 1.5;
+            white-space: pre-line;
         }
 
         .success {
@@ -171,16 +173,20 @@
 
             <form id="formBuku">
                 <label>Kode Buku</label>
-                <input type="text" id="kode_buku" placeholder="Contoh: BK001" required>
+                <input type="text" id="kode_buku"
+                       placeholder="Contoh: BK001" required>
 
                 <label>Judul Buku</label>
-                <input type="text" id="judul_buku" placeholder="Masukkan judul buku" required>
+                <input type="text" id="judul_buku"
+                       placeholder="Masukkan judul buku" required>
 
                 <label>Penulis</label>
-                <input type="text" id="penulis" placeholder="Nama penulis" required>
+                <input type="text" id="penulis"
+                       placeholder="Nama penulis" required>
 
                 <label>Stok</label>
-                <input type="number" id="stok" min="0" placeholder="Jumlah stok" required>
+                <input type="number" id="stok" min="0"
+                       placeholder="Jumlah stok" required>
 
                 <button type="submit" class="btn-primary">
                     + Simpan Buku
@@ -208,7 +214,9 @@
 
                     <tbody id="daftarBuku">
                         <tr>
-                            <td colspan="6" class="empty">Memuat data...</td>
+                            <td colspan="6" class="empty">
+                                Memuat data...
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -225,10 +233,36 @@
     const formBuku = document.getElementById('formBuku');
     const pesan = document.getElementById('pesan');
 
+    // Mengambil token CSRF dari meta tag
+    const csrfToken = document.querySelector(
+        'meta[name="csrf-token"]'
+    ).getAttribute('content');
+
+    // Header untuk request API
+    function getHeaders(includeJson = false) {
+        const headers = {
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': csrfToken
+        };
+
+        if (includeJson) {
+            headers['Content-Type'] = 'application/json';
+        }
+
+        return headers;
+    }
+
+    // Menampilkan pesan dengan aman
+    function tampilkanPesan(teks, jenis) {
+        pesan.textContent = teks;
+        pesan.className = 'message ' + jenis;
+    }
+
     // Mengambil dan menampilkan data buku
     async function tampilkanBuku() {
         try {
             const response = await fetch(API_URL, {
+                method: 'GET',
                 headers: {
                     'Accept': 'application/json'
                 }
@@ -237,19 +271,23 @@
             const hasil = await response.json();
 
             if (!response.ok) {
-                throw new Error(hasil.pesan || 'Gagal mengambil data.');
+                throw new Error(
+                    hasil.pesan || 'Gagal mengambil data.'
+                );
             }
 
             daftarBuku.innerHTML = '';
 
             if (!hasil.data || hasil.data.length === 0) {
-                daftarBuku.innerHTML = `
-                    <tr>
-                        <td colspan="6" class="empty">
-                            Belum ada data buku.
-                        </td>
-                    </tr>
-                `;
+                const baris = document.createElement('tr');
+                const kolom = document.createElement('td');
+
+                kolom.colSpan = 6;
+                kolom.className = 'empty';
+                kolom.textContent = 'Belum ada data buku.';
+
+                baris.appendChild(kolom);
+                daftarBuku.appendChild(baris);
                 return;
             }
 
@@ -275,7 +313,10 @@
 
                 tombol.textContent = 'Hapus';
                 tombol.className = 'btn-delete';
-                tombol.addEventListener('click', () => hapusBuku(buku.id));
+
+                tombol.addEventListener('click', () => {
+                    hapusBuku(buku.id);
+                });
 
                 aksi.appendChild(tombol);
                 baris.appendChild(aksi);
@@ -284,13 +325,17 @@
             });
 
         } catch (error) {
-            daftarBuku.innerHTML = `
-                <tr>
-                    <td colspan="6" class="empty">
-                        ${error.message}
-                    </td>
-                </tr>
-            `;
+            daftarBuku.innerHTML = '';
+
+            const baris = document.createElement('tr');
+            const kolom = document.createElement('td');
+
+            kolom.colSpan = 6;
+            kolom.className = 'empty';
+            kolom.textContent = error.message;
+
+            baris.appendChild(kolom);
+            daftarBuku.appendChild(baris);
         }
     }
 
@@ -308,10 +353,7 @@
         try {
             const response = await fetch(API_URL, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
+                headers: getHeaders(true),
                 body: JSON.stringify(dataBuku)
             });
 
@@ -319,23 +361,26 @@
 
             if (!response.ok) {
                 const detailError = hasil.errors
-                    ? Object.values(hasil.errors).flat().join('<br>')
+                    ? Object.values(hasil.errors).flat().join('\n')
                     : hasil.pesan || 'Gagal menambahkan buku.';
 
-                pesan.innerHTML = detailError;
-                pesan.className = 'message error';
+                tampilkanPesan(detailError, 'error');
                 return;
             }
 
-            pesan.textContent = hasil.pesan;
-            pesan.className = 'message success';
+            tampilkanPesan(
+                hasil.pesan || 'Buku berhasil ditambahkan.',
+                'success'
+            );
 
             formBuku.reset();
             tampilkanBuku();
 
         } catch (error) {
-            pesan.textContent = 'Terjadi kesalahan: ' + error.message;
-            pesan.className = 'message error';
+            tampilkanPesan(
+                'Terjadi kesalahan: ' + error.message,
+                'error'
+            );
         }
     });
 
@@ -348,25 +393,26 @@
         try {
             const response = await fetch(`${API_URL}/${id}`, {
                 method: 'DELETE',
-                headers: {
-                    'Accept': 'application/json'
-                }
+                headers: getHeaders()
             });
 
             const hasil = await response.json();
 
             if (!response.ok) {
-                throw new Error(hasil.pesan || 'Gagal menghapus buku.');
+                throw new Error(
+                    hasil.pesan || 'Gagal menghapus buku.'
+                );
             }
 
-            pesan.textContent = hasil.pesan;
-            pesan.className = 'message success';
+            tampilkanPesan(
+                hasil.pesan || 'Buku berhasil dihapus.',
+                'success'
+            );
 
             tampilkanBuku();
 
         } catch (error) {
-            pesan.textContent = error.message;
-            pesan.className = 'message error';
+            tampilkanPesan(error.message, 'error');
         }
     }
 

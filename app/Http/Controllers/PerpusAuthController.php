@@ -18,18 +18,18 @@ class PerpusAuthController extends Controller
     // Proses registrasi pengguna
     public function simpanRegister(Request $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
-            'password' => 'required|min:8|confirmed',
-            'role' => 'required|in:pustakawan,anggota',
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'role' => ['required', 'in:pustakawan,anggota'],
         ]);
 
         User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'role' => $request->role,
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => $validated['role'],
         ]);
 
         return redirect('/perpus/login')
@@ -45,12 +45,16 @@ class PerpusAuthController extends Controller
     // Proses login pengguna
     public function cekLogin(Request $request)
     {
+        // Validasi input sebelum diproses
         $credentials = $request->validate([
-            'email' => 'required|email',
-            'password' => 'required',
+            'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'string'],
         ]);
 
-        $user = User::where('email', $credentials['email'])->first();
+        // Menggunakan Eloquent agar parameter query diikat secara aman
+        $user = User::query()
+            ->where('email', $credentials['email'])
+            ->first();
 
         if (!$user) {
             return back()->withErrors([
@@ -60,7 +64,7 @@ class PerpusAuthController extends Controller
 
         $passwordBenar = false;
 
-        // Memeriksa password bcrypt
+        // Memeriksa password dengan format bcrypt
         if (
             str_starts_with($user->password, '$2y$') ||
             str_starts_with($user->password, '$2a$')
@@ -81,7 +85,7 @@ class PerpusAuthController extends Controller
                 md5($credentials['password'])
             );
 
-            // Jika benar, ubah password lama menjadi bcrypt
+            // Migrasi password MD5 menjadi bcrypt
             if ($passwordBenar) {
                 $user->password = Hash::make(
                     $credentials['password']
@@ -91,9 +95,11 @@ class PerpusAuthController extends Controller
             }
         }
 
+        // Jika password benar
         if ($passwordBenar) {
             Auth::login($user);
 
+            // Memperbarui session untuk mencegah session fixation
             $request->session()->regenerate();
 
             return redirect('/perpus/dashboard')
@@ -105,11 +111,12 @@ class PerpusAuthController extends Controller
         ])->onlyInput('email');
     }
 
-    // Proses logout
+    // Proses logout pengguna
     public function logout(Request $request)
     {
         Auth::logout();
 
+        // Menghapus session lama dan membuat token baru
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
